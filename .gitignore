@@ -16,3 +16,6 @@ CMakeCache.txt
 .idea/
 .vscode/
 *.iml
+
+# Runtime data
+cpp/data/
