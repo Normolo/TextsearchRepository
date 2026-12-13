@@ -1,0 +1,18 @@
+# Java
+*.class
+target/
+build/
+out/
+.gradle/
+# C++
+*.o
+*.obj
+*.out
+*.exe
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+# Editors
+.idea/
+.vscode/
+*.iml
