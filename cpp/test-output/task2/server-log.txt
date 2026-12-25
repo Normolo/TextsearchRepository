@@ -1,0 +1,63 @@
+=== tfidf.conf ===
+[textsearch] loaded 0 document(s) (0 live) from /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/data/documents
+[textsearch] index file /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/data/index.bin not found; rebuilding from documents
+[textsearch] rebuilt index: 0 term(s), 0 document(s)
+[server] configuration /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/tfidf.conf, ranking tfidf, 0 live document(s)
+[server] listening on 127.0.0.1:50051
+[server] UploadDocument -> document 1
+[server] UploadDocument -> document 2
+[server] UploadDocument -> document 3
+[server] UploadDocument -> document 4
+[server] UploadDocument -> document 5
+[server] UploadDocument failed: document title must not be empty
+[server] UploadDocument failed: document text must not be empty
+[server] Search SearchQuery{keywords=["brutus"], maxResults=none, includeSegments=false} -> 1 hit(s)
+[server] Search SearchQuery{keywords=["caesar"], maxResults=none, includeSegments=false} -> 5 hit(s)
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false} -> 3 hit(s)
+[server] Search SearchQuery{keywords=["caesar rome"], maxResults=none, includeSegments=false} -> 3 hit(s)
+[server] Search SearchQuery{keywords=["ROME,", "Senate!"], maxResults=none, includeSegments=false} -> 2 hit(s)
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=1, includeSegments=false} -> 1 hit(s)
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=10, includeSegments=false} -> 3 hit(s)
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=2, includeSegments=true} -> 2 hit(s)
+[server] Search SearchQuery{keywords=["brutus", "rome"], maxResults=none, includeSegments=false} -> 0 hit(s)
+[server] Search SearchQuery{keywords=["cleopatra"], maxResults=none, includeSegments=false} -> 0 hit(s)
+[server] Search failed: query has no searchable terms after preprocessing (only stop words or punctuation?)
+[server] Search failed: query must contain at least one keyword
+[server] Search failed: maximum number of results must be positive
+[server] GetDocument 3 -> found
+[server] GetDocument failed: document 99 not found
+[server] GetDocument failed: document 0 not found
+[server] DeleteDocument 2 -> deleted
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false} -> 2 hit(s)
+[server] GetDocument failed: document 2 not found
+[server] DeleteDocument failed: document 2 not found
+[server] DeleteDocument failed: document 99 not found
+[server] UploadDocument -> document 6
+[server] signal 15 received, shutting down
+
+=== tfidf.conf ===
+[textsearch] loaded 6 document(s) (5 live) from /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/data/documents
+[textsearch] loaded index: 58 term(s), 6 document(s)
+[server] configuration /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/tfidf.conf, ranking tfidf, 5 live document(s)
+[server] listening on 127.0.0.1:50051
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false} -> 3 hit(s)
+[server] signal 15 received, shutting down
+
+=== overlap.conf ===
+[textsearch] loaded 6 document(s) (5 live) from /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/data/documents
+[textsearch] loaded index: 58 term(s), 6 document(s)
+[server] configuration /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/overlap.conf, ranking overlap, 5 live document(s)
+[server] listening on 127.0.0.1:50051
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false} -> 3 hit(s)
+[server] signal 15 received, shutting down
+
+=== stemming.conf ===
+[textsearch] loaded 6 document(s) (5 live) from /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/data/documents
+[textsearch] cannot use index file: index was built with preprocessing 'whitespace|lowercase|stopwords(174)|punctuation' but the configuration requires 'whitespace|lowercase|stopwords(174)|punctuation|stem:stemwords(english)'; rebuilding
+[textsearch] rebuilt index: 42 term(s), 5 document(s)
+[server] configuration /home/bu0/Programs/TextsearchRepository/cpp/build/server-work/stemming.conf, ranking overlap, 5 live document(s)
+[server] listening on 127.0.0.1:50051
+[server] Search SearchQuery{keywords=["warning"], maxResults=none, includeSegments=false} -> 3 hit(s)
+[server] Search SearchQuery{keywords=["rule"], maxResults=none, includeSegments=false} -> 3 hit(s)
+[server] signal 15 received, shutting down
+

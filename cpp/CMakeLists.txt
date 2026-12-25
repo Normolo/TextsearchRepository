@@ -48,3 +48,62 @@ target_compile_definitions(textsearch_driver PRIVATE
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(textsearch_driver PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# gRPC server (Task 2). Skipped, with a message, when gRPC is not installed,
+# so the library and the Task 1 driver still build on their own.
+find_package(Protobuf QUIET)
+find_package(gRPC CONFIG QUIET)
+
+if(Protobuf_FOUND AND gRPC_FOUND)
+    find_program(GRPC_CPP_PLUGIN grpc_cpp_plugin REQUIRED)
+
+    # The generated sources are written into the source tree (cpp/generated)
+    # so they are kept in the repository; they are regenerated whenever
+    # textsearch.proto changes.
+    set(PROTO_FILE ${CMAKE_CURRENT_SOURCE_DIR}/proto/textsearch.proto)
+    set(GENERATED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/generated)
+    set(GENERATED_SOURCES
+        ${GENERATED_DIR}/textsearch.pb.cc
+        ${GENERATED_DIR}/textsearch.pb.h
+        ${GENERATED_DIR}/textsearch.grpc.pb.cc
+        ${GENERATED_DIR}/textsearch.grpc.pb.h
+    )
+    add_custom_command(
+        OUTPUT ${GENERATED_SOURCES}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED_DIR}
+        COMMAND protobuf::protoc
+            --proto_path=${CMAKE_CURRENT_SOURCE_DIR}/proto
+            --cpp_out=${GENERATED_DIR}
+            --grpc_out=${GENERATED_DIR}
+            --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}
+            ${PROTO_FILE}
+        DEPENDS ${PROTO_FILE}
+        COMMENT "Generating protobuf and gRPC sources from textsearch.proto"
+        VERBATIM
+    )
+
+    # Generated code only; built without the project's warning flags.
+    add_library(textsearch_proto ${GENERATED_SOURCES})
+    target_include_directories(textsearch_proto PUBLIC ${GENERATED_DIR})
+    target_link_libraries(textsearch_proto PUBLIC protobuf::libprotobuf gRPC::grpc++)
+
+    add_executable(textsearch_server
+        server/main.cpp
+        server/MessageConversion.cpp
+        server/StatusMapping.cpp
+        server/TextSearchServiceImpl.cpp
+    )
+    target_link_libraries(textsearch_server PRIVATE
+        textsearch           # the Task 1 library, reused unchanged
+        textsearch_proto
+        gRPC::grpc++_reflection
+    )
+    target_compile_definitions(textsearch_server PRIVATE
+        TEXTSEARCH_DEFAULT_CONFIG="${CMAKE_CURRENT_SOURCE_DIR}/config/textsearch.conf"
+    )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(textsearch_server PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+else()
+    message(STATUS "gRPC or Protobuf not found: textsearch_server (Task 2) will not be built")
+endif()
