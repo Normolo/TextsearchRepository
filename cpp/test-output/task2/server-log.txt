@@ -18,6 +18,7 @@
 [server] Search SearchQuery{keywords=["ROME,", "Senate!"], maxResults=none, includeSegments=false} -> 2 hit(s)
 [server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=1, includeSegments=false} -> 1 hit(s)
 [server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=10, includeSegments=false} -> 3 hit(s)
+[server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=true} -> 3 hit(s)
 [server] Search SearchQuery{keywords=["caesar", "rome"], maxResults=2, includeSegments=true} -> 2 hit(s)
 [server] Search SearchQuery{keywords=["brutus", "rome"], maxResults=none, includeSegments=false} -> 0 hit(s)
 [server] Search SearchQuery{keywords=["cleopatra"], maxResults=none, includeSegments=false} -> 0 hit(s)

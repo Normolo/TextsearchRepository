@@ -188,7 +188,48 @@ status: OK
 [PASS] status: OK
 [PASS] [.hits[].document_id]: [2,1,4]
 
---- 8. include_segments with max_results = 2
+--- 8. include_segments without a limit
+$ grpcurl -plaintext -emit-defaults -d '{"keywords": ["caesar", "rome"], "include_segments": true}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
+{
+  "hits": [
+    {
+      "document_id": 2,
+      "title": "Rome",
+      "score": 0.8873949984654255,
+      "segments": [
+        "Rome grew from a small town into the capital of an empire.",
+        "Roads led to Rome, and trade made Rome rich.",
+        "Caesar was born in Rome."
+      ]
+    },
+    {
+      "document_id": 1,
+      "title": "Julius Caesar",
+      "score": 0.22184874961635637,
+      "segments": [
+        "Julius Caesar crossed the Rubicon and marched on Rome.",
+        "The Senate feared Caesar, and Caesar knew it!",
+        "Was Caesar a tyrant or a reformer?",
+        "Historians still argue about Caesar."
+      ]
+    },
+    {
+      "document_id": 4,
+      "title": "The Senate",
+      "score": 0.22184874961635637,
+      "segments": [
+        "The Senate of Rome met in the Curia.",
+        "Senators debated laws and warned Caesar about his growing power."
+      ]
+    }
+  ]
+}
+status: OK
+[PASS] status: OK
+[PASS] [.hits[].document_id]: [2,1,4]
+[PASS] [.hits[].segments | length]: [3,4,2]
+
+--- 9. include_segments with max_results = 2
 $ grpcurl -plaintext -emit-defaults -d '{"keywords": ["caesar", "rome"], "max_results": 2, "include_segments": true}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
 {
   "hits": [
@@ -222,7 +263,7 @@ status: OK
 [PASS] .hits[1].segments | length: 4
 # segments are the sentences containing at least one query keyword
 
---- 9. No document contains both keywords
+--- 10. No document contains both keywords
 $ grpcurl -plaintext -emit-defaults -d '{"keywords": ["brutus", "rome"]}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
 {
   "hits": []
@@ -231,7 +272,7 @@ status: OK
 [PASS] status: OK
 [PASS] .hits | length: 0
 
---- 10. Unknown keyword
+--- 11. Unknown keyword
 $ grpcurl -plaintext -emit-defaults -d '{"keywords": ["cleopatra"]}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
 {
   "hits": []
@@ -240,7 +281,7 @@ status: OK
 [PASS] status: OK
 [PASS] .hits | length: 0
 
---- 11. Only stop words
+--- 12. Only stop words
 $ grpcurl -plaintext -emit-defaults -d '{"keywords": ["the", "and"]}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
 ERROR:
   Code: InvalidArgument
@@ -248,7 +289,7 @@ ERROR:
 status: InvalidArgument
 [PASS] status: InvalidArgument
 
---- 12. No keywords
+--- 13. No keywords
 $ grpcurl -plaintext -emit-defaults -d '{"keywords": []}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
 ERROR:
   Code: InvalidArgument
@@ -256,11 +297,11 @@ ERROR:
 status: InvalidArgument
 [PASS] status: InvalidArgument
 
---- 13. max_results = 0
+--- 14. max_results = 0
 $ grpcurl -plaintext -emit-defaults -d '{"keywords": ["caesar"], "max_results": 0}' 127.0.0.1:50051 textsearch.rpc.TextSearch/Search
 ERROR:
   Code: InvalidArgument
   Message: maximum number of results must be positive
 status: InvalidArgument
 [PASS] status: InvalidArgument
-=== 29 checks passed, 0 failed
+=== 32 checks passed, 0 failed

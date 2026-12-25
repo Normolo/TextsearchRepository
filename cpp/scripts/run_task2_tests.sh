@@ -226,6 +226,9 @@ call "max_results = 1" Search '{"keywords": ["caesar", "rome"], "max_results": 1
     "$ids" '[2]'
 call "max_results larger than the number of hits" Search '{"keywords": ["caesar", "rome"], "max_results": 10}' OK \
     "$ids" '[2,1,4]'
+call "include_segments without a limit" Search \
+    '{"keywords": ["caesar", "rome"], "include_segments": true}' OK \
+    "$ids" '[2,1,4]' '[.hits[].segments | length]' '[3,4,2]'
 call "include_segments with max_results = 2" Search \
     '{"keywords": ["caesar", "rome"], "max_results": 2, "include_segments": true}' OK \
     "$ids" '[2,1]' '.hits[0].segments | length' '3' '.hits[1].segments | length' '4'
