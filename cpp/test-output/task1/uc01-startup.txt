@@ -1,0 +1,123 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC01  Startup and configuration
+================================================================================
+Purpose: read configuration options at startup, start on an empty data directory and reject invalid configurations.
+
+Step 1: Read a configuration file (comments, mixed-case keys, every option)
+---------------------------------------------------------------------------
+  dump      : file uc01/textsearch.conf
+      | # Text-search service configuration used by UC01
+      | data_dir = data
+      | index_file = data/index.bin
+      | Ranking = TFIDF
+      | lowercase = true
+      | remove_stopwords = yes
+      | remove_punctuation = on
+      | stemming = false
+      | stopwords_file = ../stopwords_en.txt
+      | ; semicolon comments are ignored as well
+      | stemwords_executable = stemwords
+      | stemmer_language = english
+  operation : Config::fromFile(path)
+  input     : path = uc01/textsearch.conf
+  dump      : Config
+      Config (base dir: uc01)
+        data_dir = data
+        index_file = data/index.bin
+        lowercase = true
+        ranking = TFIDF
+        remove_punctuation = on
+        remove_stopwords = yes
+        stemmer_language = english
+        stemming = false
+        stemwords_executable = stemwords
+        stopwords_file = ../stopwords_en.txt
+  check     : [PASS] keys are case-insensitive: config["RANKING"] == "TFIDF"
+  check     : [PASS] relative data_dir is resolved against the config file's directory: uc01/data
+  check     : [PASS] 'yes' and 'on' are read as true
+  check     : [PASS] an absent key falls back to its default: getInt("port", 50051) == 50051
+
+Step 2: Turn the configuration into service settings
+----------------------------------------------------
+  operation : ServiceSettings::fromConfig(config)
+  returns   : dataDirectory=uc01/data, indexFile=uc01/data/index.bin, ranking=TFIDF
+              lowercase=1, removeStopWords=1, removePunctuation=1, stemming=0
+              stopWordsFile=stopwords_en.txt, stemwordsExecutable=stemwords, stemmerLanguage=english
+  check     : [PASS] index file resolves to uc01/data/index.bin
+  check     : [PASS] stop-word list resolves to stopwords_en.txt
+  check     : [PASS] stemming is disabled
+
+Step 3: Start the service from the configuration file (empty data directory)
+----------------------------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc01/textsearch.conf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc01/data/documents
+              [textsearch] index file uc01/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  dump      : TextSearchService
+      TextSearchService
+        data directory : uc01/data
+        index file     : uc01/data/index.bin
+        ranking        : tfidf
+        Analyzer pipeline: tokenize(whitespace) -> lowercase -> stopwords(174) -> punctuation
+        documents      : 0 (0 live)
+        index          : 0 term(s), 0 posting(s)
+  check     : [PASS] ranking scheme is tfidf
+  check     : [PASS] analyzer pipeline matches the configuration
+  check     : [PASS] no documents are loaded
+  check     : [PASS] an empty index file was written
+
+Step 4: Configuration file does not exist
+-----------------------------------------
+  operation : Config::fromFile(path)
+  input     : path = uc01/missing.conf
+  throws    : ConfigError: cannot open configuration file 'uc01/missing.conf'
+  check     : [PASS] throws ConfigError
+
+Step 5: Malformed line without '='
+----------------------------------
+  dump      : file uc01/malformed.conf
+      | ranking = tfidf
+      | this line has no equals sign
+  operation : Config::fromFile(path)
+  input     : path = uc01/malformed.conf
+  throws    : ConfigError: uc01/malformed.conf:2: expected 'key = value' but got 'this line has no equals sign'
+  check     : [PASS] throws ConfigError
+
+Step 6: Invalid boolean value
+-----------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc01/badbool/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf, stemming=maybe
+  throws    : ConfigError: configuration key 'stemming' must be a boolean, got 'maybe'
+  check     : [PASS] throws ConfigError
+
+Step 7: Unknown ranking scheme
+------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc01/badranking/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=bm25
+  throws    : ConfigError: unknown ranking scheme 'bm25' (expected 'overlap' or 'tfidf')
+  check     : [PASS] throws ConfigError
+
+Step 8: Stop-word list file not found
+-------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc01/nostopwords/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=no-such-file.txt, ranking=tfidf
+  throws    : ConfigError: cannot open stop-word file 'uc01/nostopwords/no-such-file.txt'
+  check     : [PASS] throws ConfigError
+
+Step 9: Stemming enabled but the stemwords executable cannot be run
+-------------------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc01/nostemmer/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf, stemming=true, stemwords_executable=/nonexistent/stemwords
+  throws    : StemmerError: '/nonexistent/stemwords' failed (exit status 127); is it installed? (sudo apt install libstemmer-tools)
+  check     : [PASS] throws StemmerError
+
+UC01 result: 17 check(s), 17 passed, 0 failed

@@ -18,7 +18,10 @@ namespace textsearch {
 ServiceSettings ServiceSettings::fromConfig(const Config& config) {
     ServiceSettings settings;
     settings.dataDirectory = config.getPath("data_dir", settings.dataDirectory);
-    settings.indexFile = config.getPath("index_file", settings.dataDirectory / "index.bin");
+    // dataDirectory is already resolved, so the default must not be resolved again.
+    settings.indexFile = config.contains("index_file")
+                             ? config.getPath("index_file", settings.indexFile)
+                             : settings.dataDirectory / "index.bin";
     settings.ranking = config.getString("ranking", settings.ranking);
     settings.analyzer = AnalyzerSettings::fromConfig(config);
     return settings;

@@ -1,0 +1,114 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC03  Conjunctive (AND) keyword search
+================================================================================
+Purpose: return only documents that contain every query keyword after preprocessing.
+
+Step 1: Start the service and upload the fixture documents
+----------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc03/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc03/data/documents
+              [textsearch] index file uc03/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+
+Step 2: Single keyword
+----------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["brutus"], maxResults=none, includeSegments=false}
+  returns   : 1 result(s)
+              #3 "Brutus" score=2.0969
+  check     : [PASS] only document 3 contains 'brutus'
+
+Step 3: Two keywords combined with AND
+--------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar", "brutus"], maxResults=none, includeSegments=false}
+  returns   : 1 result(s)
+              #3 "Brutus" score=2.0969
+  check     : [PASS] only document 3 contains both 'caesar' and 'brutus'
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #2 "Rome" score=0.8874
+              #1 "Julius Caesar" score=0.2218
+              #4 "The Senate" score=0.2218
+  check     : [PASS] documents 1, 2 and 4 contain both 'caesar' and 'rome'
+
+Step 4: Postings intersection behind 'senate AND warned'
+--------------------------------------------------------
+  operation : PostingsList::operator&(other)
+  input     : index["senate"] = df=3 [1:1, 4:1, 5:1]
+  input     : index["warned"] = df=3 [3:1, 4:1, 5:1]
+  returns   : df=2 [4:2, 5:2]
+  check     : [PASS] intersection is [4:2, 5:2] (common documents, summed tf)
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["senate", "warned"], maxResults=none, includeSegments=false}
+  returns   : 2 result(s)
+              #4 "The Senate" score=0.4437
+              #5 "Calpurnia's Dream" score=0.4437
+  check     : [PASS] search returns documents 4 and 5
+
+Step 5: Several keywords in one string are split on whitespace
+--------------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["senate warned"], maxResults=none, includeSegments=false}
+  returns   : 2 result(s)
+              #4 "The Senate" score=0.4437
+              #5 "Calpurnia's Dream" score=0.4437
+  check     : [PASS] same documents as two separate keywords
+
+Step 6: Keywords are normalised like documents (case and punctuation)
+---------------------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["CAESAR!", "Rome,"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #2 "Rome" score=0.8874
+              #1 "Julius Caesar" score=0.2218
+              #4 "The Senate" score=0.2218
+  check     : [PASS] 'CAESAR!' and 'Rome,' match like 'caesar' and 'rome'
+
+Step 7: Stop words inside a query are ignored
+---------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["the", "brutus"], maxResults=none, includeSegments=false}
+  returns   : 1 result(s)
+              #3 "Brutus" score=2.0969
+  check     : [PASS] 'the brutus' behaves like 'brutus'
+
+Step 8: Known terms with no document in common
+----------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["brutus", "rome"], maxResults=none, includeSegments=false}
+  returns   : 0 result(s)
+  check     : [PASS] no document contains both 'brutus' and 'rome'
+
+Step 9: Term that is not in the dictionary
+------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar", "cleopatra"], maxResults=none, includeSegments=false}
+  returns   : 0 result(s)
+  check     : [PASS] unknown term 'cleopatra' gives no results
+
+Step 10: Query made only of stop words and punctuation
+------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["the", "and", "!"], maxResults=none, includeSegments=false}
+  throws    : InvalidQueryError: query has no searchable terms after preprocessing (only stop words or punctuation?)
+  check     : [PASS] throws InvalidQueryError
+
+Step 11: Query without keywords
+-------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=[], maxResults=none, includeSegments=false}
+  throws    : InvalidArgumentError: query must contain at least one keyword
+  check     : [PASS] throws InvalidArgumentError
+
+UC03 result: 12 check(s), 12 passed, 0 failed

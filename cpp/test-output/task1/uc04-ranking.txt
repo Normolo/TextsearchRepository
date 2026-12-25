@@ -1,0 +1,103 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC04  Ranking: unweighted overlap and TF-IDF
+================================================================================
+Purpose: rank matches with both scoring schemes and compare them with a hand calculation.
+
+Step 1: Start one service per ranking scheme on the same data
+-------------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc04/overlap.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=overlap
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc04/data/documents
+              [textsearch] index file uc04/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc04/tfidf.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 5 document(s) (5 live) from uc04/data/documents
+              [textsearch] loaded index: 54 term(s), 5 document(s)
+  check     : [PASS] the second service loaded the saved index instead of rebuilding it
+
+Step 2: Term statistics for the query 'caesar rome'
+---------------------------------------------------
+  dump      : hand calculation from the postings lists
+      | N = 5 live documents
+      | term     df   idf = log10(N/df)
+      | caesar   5    0.0000
+      | rome     3    0.2218
+      | doc  tf(caesar)  tf(rome)  overlap = tf+tf  tf-idf = sum tf*idf
+      | 1    5           1         6                0.2218
+      | 2    1           4         5                0.8874
+      | 4    1           1         2                0.2218
+
+Step 3: Unweighted overlap score: Score(q,d) = sum of tf(t,d)
+-------------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #1 "Julius Caesar" score=6.0000
+              #2 "Rome" score=5.0000
+              #4 "The Senate" score=2.0000
+  check     : [PASS] ranked order is [1, 2, 4]
+  check     : [PASS] scores are 6, 5, 2
+
+Step 4: TF-IDF weighted overlap score: Score(q,d) = sum of tf(t,d) * log10(N/df(t))
+-----------------------------------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar", "rome"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #2 "Rome" score=0.8874
+              #1 "Julius Caesar" score=0.2218
+              #4 "The Senate" score=0.2218
+  check     : [PASS] ranked order is [2, 1, 4]
+  check     : [PASS] scores are 4*log10(5/3), log10(5/3), log10(5/3)
+  note      : 'caesar' is in all 5 documents, so its idf is log10(5/5) = 0 and only 'rome' counts. Document 2 mentions Rome four times and moves to the top.
+  note      : Documents 1 and 4 tie at 0.2218; ties are broken by ascending document id.
+
+Step 5: A term found in every document carries no weight under TF-IDF
+---------------------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar"], maxResults=none, includeSegments=false}
+  returns   : 5 result(s)
+              #1 "Julius Caesar" score=0.0000
+              #2 "Rome" score=0.0000
+              #3 "Brutus" score=0.0000
+              #4 "The Senate" score=0.0000
+              #5 "Calpurnia's Dream" score=0.0000
+  check     : [PASS] all five documents score 0 and are listed by id
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar"], maxResults=none, includeSegments=false}
+  returns   : 5 result(s)
+              #1 "Julius Caesar" score=5.0000
+              #3 "Brutus" score=2.0000
+              #2 "Rome" score=1.0000
+              #4 "The Senate" score=1.0000
+              #5 "Calpurnia's Dream" score=1.0000
+  check     : [PASS] overlap ranks by tf instead: [1, 3, 2, 4, 5]
+
+Step 6: Scorers used through the abstract Scorer interface
+----------------------------------------------------------
+  operation : overlap->termWeight(stats)
+  input     : stats = tf=4, df=3, N=5
+  returns   : 4.0000
+  operation : tfidf->termWeight(stats)
+  input     : stats = tf=4, df=3, N=5
+  returns   : 0.8874
+  check     : [PASS] overlap weight is tf = 4
+  check     : [PASS] tf-idf weight is 4 * log10(5/3)
+
+Step 7: Unknown ranking scheme name
+-----------------------------------
+  operation : Scorer::create(name)
+  input     : name = "bm25"
+  throws    : ConfigError: unknown ranking scheme 'bm25' (expected 'overlap' or 'tfidf')
+  check     : [PASS] throws ConfigError
+
+UC04 result: 10 check(s), 10 passed, 0 failed

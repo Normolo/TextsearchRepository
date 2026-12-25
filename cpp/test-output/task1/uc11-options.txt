@@ -1,0 +1,152 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC11  Linguistic preprocessing options
+================================================================================
+Purpose: show the effect of each configurable preprocessing step on indexing and search.
+
+Step 1: Default pipeline: lowercase, stop words, punctuation, no stemming
+-------------------------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc11/defaults/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc11/defaults/data/documents
+              [textsearch] index file uc11/defaults/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  dump      : Analyzer
+      Analyzer pipeline: tokenize(whitespace) -> lowercase -> stopwords(174) -> punctuation
+  operation : Analyzer::analyze(text)
+  input     : text = "The Senate warned Caesar, but Caesar's RULING continued!"
+  returns   : [senate, warned, caesar, caesars, ruling, continued]
+  check     : [PASS] [senate, warned, caesar, caesars, ruling, continued]
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rule"], maxResults=none, includeSegments=false}
+  returns   : 1 result(s)
+              #3 "Brutus" score=0.6990
+  check     : [PASS] without stemming 'rule' only matches document 3
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["the"], maxResults=none, includeSegments=false}
+  throws    : InvalidQueryError: query has no searchable terms after preprocessing (only stop words or punctuation?)
+  check     : [PASS] throws InvalidQueryError
+
+Step 2: lowercase = false
+-------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc11/no-lowercase/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf, lowercase=false
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc11/no-lowercase/data/documents
+              [textsearch] index file uc11/no-lowercase/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  dump      : Analyzer
+      Analyzer pipeline: tokenize(whitespace) -> stopwords(174) -> punctuation
+  operation : Analyzer::analyze(text)
+  input     : text = "The Senate warned Caesar, but Caesar's RULING continued!"
+  returns   : [The, Senate, warned, Caesar, Caesars, RULING, continued]
+  check     : [PASS] case is kept; capitalised 'The' is not in the lowercase stop list
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rome"], maxResults=none, includeSegments=false}
+  returns   : 0 result(s)
+  check     : [PASS] 'rome' no longer matches 'Rome'
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["Rome"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #2 "Rome" score=0.8874
+              #1 "Julius Caesar" score=0.2218
+              #4 "The Senate" score=0.2218
+  check     : [PASS] 'Rome' matches documents 1, 2 and 4
+
+Step 3: remove_stopwords = false
+--------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc11/keep-stopwords/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf, remove_stopwords=false
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc11/keep-stopwords/data/documents
+              [textsearch] index file uc11/keep-stopwords/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  dump      : Analyzer
+      Analyzer pipeline: tokenize(whitespace) -> lowercase -> punctuation
+  operation : Analyzer::analyze(text)
+  input     : text = "The Senate warned Caesar, but Caesar's RULING continued!"
+  returns   : [the, senate, warned, caesar, but, caesars, ruling, continued]
+  check     : [PASS] 'the' and 'but' are kept
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["the"], maxResults=none, includeSegments=false}
+  returns   : 5 result(s)
+              #1 "Julius Caesar" score=0.0000
+              #2 "Rome" score=0.0000
+              #3 "Brutus" score=0.0000
+              #4 "The Senate" score=0.0000
+              #5 "Calpurnia's Dream" score=0.0000
+  check     : [PASS] 'the' is now searchable and found in all 5 documents
+
+Step 4: remove_punctuation = false
+----------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc11/keep-punctuation/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf, remove_punctuation=false
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc11/keep-punctuation/data/documents
+              [textsearch] index file uc11/keep-punctuation/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  dump      : Analyzer
+      Analyzer pipeline: tokenize(whitespace) -> lowercase -> stopwords(174)
+  operation : Analyzer::analyze(text)
+  input     : text = "The Senate warned Caesar, but Caesar's RULING continued!"
+  returns   : [senate, warned, caesar,, caesar's, ruling, continued!]
+  check     : [PASS] punctuation stays attached to the words
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rome"], maxResults=none, includeSegments=false}
+  returns   : 2 result(s)
+              #2 "Rome" score=0.7959
+              #4 "The Senate" score=0.3979
+  check     : [PASS] 'rome' misses 'Rome.' in document 1 and finds only [2, 4]
+
+Step 5: stemming = true (Snowball stemwords utility)
+----------------------------------------------------
+  operation : StemwordsStemmer::checkAvailable()
+  input     : executable = "stemwords"
+  returns   : available
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc11/stemming/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../../stopwords_en.txt, ranking=tfidf, stemming=true
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc11/stemming/data/documents
+              [textsearch] index file uc11/stemming/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  dump      : Analyzer
+      Analyzer pipeline: tokenize(whitespace) -> lowercase -> stopwords(174) -> punctuation -> stem:stemwords(english)
+  operation : Analyzer::analyze(text)
+  input     : text = "The Senate warned Caesar, but Caesar's RULING continued!"
+  returns   : [senat, warn, caesar, caesar, rule, continu]
+  check     : [PASS] [senat, warn, caesar, caesar, rule, continu]
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rule"], maxResults=none, includeSegments=false}
+  returns   : 2 result(s)
+              #3 "Brutus" score=0.3979
+              #5 "Calpurnia's Dream" score=0.3979
+  check     : [PASS] 'rule' now also matches 'ruling': documents [3, 5]
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["warning"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #4 "The Senate" score=0.4437
+              #3 "Brutus" score=0.2218
+              #5 "Calpurnia's Dream" score=0.2218
+  check     : [PASS] 'warning' matches 'warned' and 'warning': documents [3, 4, 5]
+  note      : the ranking option (overlap / tfidf) is exercised in UC04 and UC05
+
+UC11 result: 13 check(s), 13 passed, 0 failed

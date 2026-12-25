@@ -1,0 +1,54 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC07  Retrieving the full text of a document
+================================================================================
+Purpose: return a document's title and text by identifier.
+
+Step 1: Start the service and upload the fixture documents
+----------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc07/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc07/data/documents
+              [textsearch] index file uc07/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+
+Step 2: Retrieve an existing document
+-------------------------------------
+  operation : TextSearchService::document(id)
+  input     : id = 3
+  returns   : Document #3 "Brutus" (132 bytes)
+  dump      : title
+      | Brutus
+  dump      : text
+      | Brutus was a friend of Caesar. Brutus joined the conspirators who warned that Caesar would rule as king. In the end, Brutus struck.
+  check     : [PASS] title and text are exactly what was uploaded
+
+Step 3: Every document's text survives unchanged
+------------------------------------------------
+  operation : TextSearchService::document(id) for id = 1..5
+  returns   : all 5 match the uploaded texts
+  check     : [PASS] all 5 documents are returned verbatim
+
+Step 4: Unknown identifier
+--------------------------
+  operation : TextSearchService::document(id)
+  input     : id = 99
+  throws    : DocumentNotFoundError: document 99 not found
+  check     : [PASS] throws DocumentNotFoundError
+  check     : [PASS] the exception carries the missing id (99)
+
+Step 5: Identifier 0 is never assigned
+--------------------------------------
+  operation : TextSearchService::document(id)
+  input     : id = 0
+  throws    : DocumentNotFoundError: document 0 not found
+  check     : [PASS] throws DocumentNotFoundError
+
+UC07 result: 5 check(s), 5 passed, 0 failed

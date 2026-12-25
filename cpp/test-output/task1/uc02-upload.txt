@@ -1,0 +1,167 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC02  Upload and incremental indexing
+================================================================================
+Purpose: assign unique identifiers to uploaded documents and update the inverted index after each upload.
+
+Step 1: Start the service
+-------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc02/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc02/data/documents
+              [textsearch] index file uc02/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+
+Step 2: Upload the first document
+---------------------------------
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Julius Caesar"
+  input     : text = "Julius Caesar crossed the Rubicon and marched on Rome. The Senate feared Caesar, and Caesar knew it! Was Caesar a tyrant or a reformer?\n\nHistorians still argue about Caesar.\n"
+  returns   : 1
+  check     : [PASS] the first document gets identifier 1
+  check     : [PASS] document persisted as uc02/data/documents/1.txt
+  check     : [PASS] index persisted as uc02/data/index.bin
+  dump      : InvertedIndex after 1 upload
+      InvertedIndex: 14 term(s), 1 indexed document(s), 14 posting(s)
+        signature: whitespace|lowercase|stopwords(174)|punctuation
+        argue -> df=1 [1:1]
+        caesar -> df=1 [1:5]
+        crossed -> df=1 [1:1]
+        feared -> df=1 [1:1]
+        historians -> df=1 [1:1]
+        julius -> df=1 [1:1]
+        knew -> df=1 [1:1]
+        marched -> df=1 [1:1]
+        reformer -> df=1 [1:1]
+        rome -> df=1 [1:1]
+        rubicon -> df=1 [1:1]
+        senate -> df=1 [1:1]
+        still -> df=1 [1:1]
+        tyrant -> df=1 [1:1]
+
+Step 3: Upload the remaining documents one at a time
+----------------------------------------------------
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Rome"
+  returns   : 2
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Brutus"
+  returns   : 3
+  operation : TextSearchService::upload(title, text)
+  input     : title = "The Senate"
+  returns   : 4
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Calpurnia's Dream"
+  returns   : 5
+  note      : dictionary size after each upload: 14, 25, 34, 44, 54
+  check     : [PASS] identifiers are unique and sequential: [1, 2, 3, 4, 5]
+  check     : [PASS] the dictionary grows with every upload (incremental update)
+  check     : [PASS] the index covers 5 documents
+  dump      : InvertedIndex after 5 uploads
+      InvertedIndex: 54 term(s), 5 indexed document(s), 64 posting(s)
+        signature: whitespace|lowercase|stopwords(174)|punctuation
+        always -> df=1 [5:1]
+        anyway -> df=1 [5:1]
+        argue -> df=1 [1:1]
+        born -> df=1 [2:1]
+        brutus -> df=1 [3:3]
+        caesar -> df=5 [1:5, 2:1, 3:2, 4:1, 5:1]
+        calpurnia -> df=1 [5:1]
+        capital -> df=1 [2:1]
+        conspirators -> df=1 [3:1]
+        crossed -> df=1 [1:1]
+        curia -> df=1 [4:1]
+        danger -> df=1 [5:1]
+        debated -> df=1 [4:1]
+        dreamed -> df=1 [5:1]
+        empire -> df=1 [2:1]
+        end -> df=1 [3:1]
+        every -> df=1 [4:1]
+        feared -> df=1 [1:1]
+        friend -> df=1 [3:1]
+        go -> df=1 [5:1]
+        grew -> df=1 [2:1]
+        growing -> df=1 [4:1]
+        historians -> df=1 [1:1]
+        ides -> df=1 [5:1]
+        ignored -> df=1 [4:1]
+        joined -> df=1 [3:1]
+        julius -> df=1 [1:1]
+        king -> df=1 [3:1]
+        knew -> df=1 [1:1]
+        laws -> df=1 [4:1]
+        led -> df=1 [2:1]
+        made -> df=1 [2:1]
+        march -> df=1 [5:1]
+        marched -> df=1 [1:1]
+        met -> df=1 [4:1]
+        power -> df=1 [4:1]
+        reformer -> df=1 [1:1]
+        rich -> df=1 [2:1]
+        roads -> df=1 [2:1]
+        rome -> df=3 [1:1, 2:4, 4:1]
+        rubicon -> df=1 [1:1]
+        rule -> df=1 [3:1]
+        ruling -> df=1 [5:1]
+        senate -> df=3 [1:1, 4:1, 5:1]
+        senators -> df=1 [4:1]
+        small -> df=1 [2:1]
+        still -> df=1 [1:1]
+        struck -> df=1 [3:1]
+        town -> df=1 [2:1]
+        trade -> df=1 [2:1]
+        tyrant -> df=1 [1:1]
+        warned -> df=3 [3:1, 4:1, 5:1]
+        warning -> df=1 [4:1]
+        went -> df=1 [5:1]
+  dump      : DocumentStore
+      DocumentStore at uc02/data/documents: 5 document(s), 5 live, next id 6
+        Document #1 "Julius Caesar" (174 bytes)
+        Document #2 "Rome" (129 bytes)
+        Document #3 "Brutus" (132 bytes)
+        Document #4 "The Senate" (128 bytes)
+        Document #5 "Calpurnia's Dream" (147 bytes)
+
+Step 4: Inspect individual postings lists
+-----------------------------------------
+  operation : InvertedIndex::operator[](term)
+  input     : term = "caesar"
+  returns   : df=5 [1:5, 2:1, 3:2, 4:1, 5:1]
+  input     : term = "rome"
+  returns   : df=3 [1:1, 2:4, 4:1]
+  input     : term = "brutus"
+  returns   : df=1 [3:3]
+  check     : [PASS] caesar -> [1:5, 2:1, 3:2, 4:1, 5:1]
+  check     : [PASS] rome -> [1:1, 2:4, 4:1]
+  check     : [PASS] brutus -> [3:3]
+  check     : [PASS] every postings list is sorted by document id without duplicates
+
+Step 5: Stop words and punctuation do not reach the dictionary
+--------------------------------------------------------------
+  operation : InvertedIndex::postings(term)
+  input     : terms = "the", "and", "rome.", "caesar,"
+  returns   : all nullptr: yes
+  check     : [PASS] stop words and punctuated forms are not indexed
+
+Step 6: Reject a document with an empty title
+---------------------------------------------
+  operation : TextSearchService::upload(title, text)
+  input     : title = ""
+  input     : text = "Some text."
+  throws    : InvalidArgumentError: document title must not be empty
+  check     : [PASS] throws InvalidArgumentError
+
+Step 7: Reject a document whose text is only whitespace
+-------------------------------------------------------
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Blank"
+  input     : text = "   \n\t  "
+  throws    : InvalidArgumentError: document text must not be empty
+  check     : [PASS] throws InvalidArgumentError
+  check     : [PASS] rejected uploads stored nothing (5 documents, next id still 6)
+
+UC02 result: 14 check(s), 14 passed, 0 failed

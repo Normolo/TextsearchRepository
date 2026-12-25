@@ -33,3 +33,18 @@ target_compile_features(textsearch PUBLIC cxx_std_20)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(textsearch PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# Use-case test driver (Task 1c).
+add_executable(textsearch_driver
+    driver/main.cpp
+    driver/Reporter.cpp
+    driver/UseCases.cpp
+)
+target_link_libraries(textsearch_driver PRIVATE textsearch)
+target_compile_definitions(textsearch_driver PRIVATE
+    TEXTSEARCH_RESOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources"
+    TEXTSEARCH_DEFAULT_WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}/driver-work"
+)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(textsearch_driver PRIVATE -Wall -Wextra -Wpedantic)
+endif()

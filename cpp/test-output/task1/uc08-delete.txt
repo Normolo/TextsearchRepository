@@ -1,0 +1,93 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC08  Deleting documents
+================================================================================
+Purpose: mark documents as deleted and exclude them from searches and retrieval.
+
+Step 1: Start the service and upload the fixture documents
+----------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc08/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc08/data/documents
+              [textsearch] index file uc08/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rome"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #2 "Rome" score=0.8874
+              #1 "Julius Caesar" score=0.2218
+              #4 "The Senate" score=0.2218
+  check     : [PASS] before deletion 'rome' finds [2, 1, 4]
+
+Step 2: Delete document 2
+-------------------------
+  operation : TextSearchService::remove(id)
+  input     : id = 2
+  returns   : (void)
+  dump      : DocumentStore
+      DocumentStore at uc08/data/documents: 5 document(s), 4 live, next id 6
+        Document #1 "Julius Caesar" (174 bytes)
+        Document #2 "Rome" (129 bytes, DELETED)
+        Document #3 "Brutus" (132 bytes)
+        Document #4 "The Senate" (128 bytes)
+        Document #5 "Calpurnia's Dream" (147 bytes)
+  dump      : file uc08/data/documents/2.txt
+      | id: 2
+      | title: Rome
+      | deleted: true
+      | ---
+      | Rome grew from a small town into the capital of an empire. Roads led to Rome, and trade made Rome rich. Caesar was born in Rome.
+  check     : [PASS] 4 live documents remain
+  check     : [PASS] the deleted flag is persisted
+
+Step 3: Deleted documents are excluded from searches
+----------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rome"], maxResults=none, includeSegments=false}
+  returns   : 2 result(s)
+              #1 "Julius Caesar" score=0.3010
+              #4 "The Senate" score=0.3010
+  check     : [PASS] 'rome' now finds [1, 4]
+  check     : [PASS] idf uses live counts only: N = 4, df = 2, score = log10(4/2)
+  operation : InvertedIndex::operator[](term)
+  input     : term = "rome"
+  returns   : df=3 [1:1, 2:4, 4:1]
+  check     : [PASS] the postings for document 2 stay in the index until a rebuild (soft delete)
+
+Step 4: A deleted document cannot be retrieved
+----------------------------------------------
+  operation : TextSearchService::document(id)
+  input     : id = 2
+  throws    : DocumentNotFoundError: document 2 not found
+  check     : [PASS] throws DocumentNotFoundError
+
+Step 5: Deleting the same document again
+----------------------------------------
+  operation : TextSearchService::remove(id)
+  input     : id = 2
+  throws    : DocumentNotFoundError: document 2 not found
+  check     : [PASS] throws DocumentNotFoundError
+
+Step 6: Deleting an identifier that was never assigned
+------------------------------------------------------
+  operation : TextSearchService::remove(id)
+  input     : id = 42
+  throws    : DocumentNotFoundError: document 42 not found
+  check     : [PASS] throws DocumentNotFoundError
+
+Step 7: Identifiers of deleted documents are not reused
+-------------------------------------------------------
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Rome Again"
+  input     : text = "Rome was not built in a day."
+  returns   : 6
+  check     : [PASS] the new document gets id 6
+
+UC08 result: 10 check(s), 10 passed, 0 failed

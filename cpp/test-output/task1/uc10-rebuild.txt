@@ -1,0 +1,173 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC10  Rebuilding the inverted index
+================================================================================
+Purpose: rebuild the index when its file is deleted, corrupt, incomplete or built with other settings.
+
+Step 1: Setup: upload the fixture documents and delete document 2
+-----------------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc10/data/documents
+              [textsearch] index file uc10/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+  operation : TextSearchService::remove(id)
+  input     : id = 2
+  returns   : (void)
+  operation : InvertedIndex::operator[](term)
+  input     : term = "rome"
+  returns   : df=3 [1:1, 2:4, 4:1]
+  note      : the saved index still holds postings for deleted document 2
+
+Step 2: Index file deleted while the service is stopped
+-------------------------------------------------------
+  operation : std::filesystem::remove(path)
+  input     : path = uc10/data/index.bin
+  returns   : file removed
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 5 document(s) (4 live) from uc10/data/documents
+              [textsearch] index file uc10/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 43 term(s), 4 document(s)
+  check     : [PASS] the service noticed the missing file and rebuilt the index
+  dump      : InvertedIndex after rebuild
+      InvertedIndex: 43 term(s), 4 indexed document(s), 51 posting(s)
+        signature: whitespace|lowercase|stopwords(174)|punctuation
+        always -> df=1 [5:1]
+        anyway -> df=1 [5:1]
+        argue -> df=1 [1:1]
+        brutus -> df=1 [3:3]
+        caesar -> df=4 [1:5, 3:2, 4:1, 5:1]
+        calpurnia -> df=1 [5:1]
+        conspirators -> df=1 [3:1]
+        crossed -> df=1 [1:1]
+        curia -> df=1 [4:1]
+        danger -> df=1 [5:1]
+        debated -> df=1 [4:1]
+        dreamed -> df=1 [5:1]
+        end -> df=1 [3:1]
+        every -> df=1 [4:1]
+        feared -> df=1 [1:1]
+        friend -> df=1 [3:1]
+        go -> df=1 [5:1]
+        growing -> df=1 [4:1]
+        historians -> df=1 [1:1]
+        ides -> df=1 [5:1]
+        ignored -> df=1 [4:1]
+        joined -> df=1 [3:1]
+        julius -> df=1 [1:1]
+        king -> df=1 [3:1]
+        knew -> df=1 [1:1]
+        laws -> df=1 [4:1]
+        march -> df=1 [5:1]
+        marched -> df=1 [1:1]
+        met -> df=1 [4:1]
+        power -> df=1 [4:1]
+        reformer -> df=1 [1:1]
+        rome -> df=2 [1:1, 4:1]
+        rubicon -> df=1 [1:1]
+        rule -> df=1 [3:1]
+        ruling -> df=1 [5:1]
+        senate -> df=3 [1:1, 4:1, 5:1]
+        senators -> df=1 [4:1]
+        still -> df=1 [1:1]
+        struck -> df=1 [3:1]
+        tyrant -> df=1 [1:1]
+        warned -> df=3 [3:1, 4:1, 5:1]
+        warning -> df=1 [4:1]
+        went -> df=1 [5:1]
+  check     : [PASS] the index file was written again
+  check     : [PASS] the rebuilt index covers only live documents [1, 3, 4, 5]
+  check     : [PASS] rome -> [1:1, 4:1] (deleted document 2 dropped)
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rome"], maxResults=none, includeSegments=false}
+  returns   : 2 result(s)
+              #1 "Julius Caesar" score=0.3010
+              #4 "The Senate" score=0.3010
+  check     : [PASS] search results are unchanged: [1, 4]
+
+Step 3: Restart with an intact index file: no rebuild
+-----------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 5 document(s) (4 live) from uc10/data/documents
+              [textsearch] loaded index: 43 term(s), 4 document(s)
+  check     : [PASS] index loaded from disk without a rebuild
+  check     : [PASS] index covers 4 documents
+
+Step 4: Index file corrupted (not an index file)
+------------------------------------------------
+  operation : overwrite index file
+  input     : content = "this is not an index"
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 5 document(s) (4 live) from uc10/data/documents
+              [textsearch] cannot use index file: not an index file (bad magic number); rebuilding
+              [textsearch] rebuilt index: 43 term(s), 4 document(s)
+  check     : [PASS] the corrupt file was detected (bad magic number) and rebuilt
+  check     : [PASS] index rebuilt from the documents (4 documents)
+  check     : [PASS] the index file is valid again
+
+Step 5: Index file truncated (incomplete write)
+-----------------------------------------------
+  operation : truncate index file
+  input     : bytes kept = 24 of 1268
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 5 document(s) (4 live) from uc10/data/documents
+              [textsearch] cannot use index file: unexpected end of binary data; rebuilding
+              [textsearch] rebuilt index: 43 term(s), 4 document(s)
+  check     : [PASS] the incomplete file was detected and rebuilt
+  check     : [PASS] index rebuilt from the documents (4 documents)
+
+Step 6: Document file added while the service was stopped
+---------------------------------------------------------
+  operation : Document::writeText(os)
+  input     : document = Document #6 "Cleopatra" (36 bytes)
+  input     : path = uc10/data/documents/6.txt
+  returns   : (void)
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 6 document(s) (5 live) from uc10/data/documents
+              [textsearch] indexed 1 document(s) missing from the index
+              [textsearch] loaded index: 45 term(s), 5 document(s)
+  check     : [PASS] the new file was found and indexed without a full rebuild
+  check     : [PASS] the index now covers 5 documents
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["cleopatra"], maxResults=none, includeSegments=false}
+  returns   : 1 result(s)
+              #6 "Cleopatra" score=0.6990
+  check     : [PASS] the new document is searchable
+
+Step 7: Preprocessing configuration changed: stop words are now kept
+--------------------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc10/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf, remove_stopwords=false
+  log       : [textsearch] loaded 6 document(s) (5 live) from uc10/data/documents
+              [textsearch] cannot use index file: index was built with preprocessing 'whitespace|lowercase|stopwords(174)|punctuation' but the configuration requires 'whitespace|lowercase|punctuation'; rebuilding
+              [textsearch] rebuilt index: 66 term(s), 5 document(s)
+  check     : [PASS] the old index was rejected because its preprocessing differs
+  check     : [PASS] the rebuilt index records the new pipeline
+  check     : [PASS] stop words are now in the dictionary: index["the"] is not empty
+
+Step 8: Explicit rebuild on a running service
+---------------------------------------------
+  operation : TextSearchService::rebuildIndex()
+  returns   : (void)
+  log       : [textsearch] rebuilt index: 66 term(s), 5 document(s)
+  check     : [PASS] the rebuilt index has the same terms and documents
+
+UC10 result: 19 check(s), 19 passed, 0 failed

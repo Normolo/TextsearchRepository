@@ -1,0 +1,82 @@
+CPS2004 Text Search Service - Task 1c use-case test driver
+Language: C++ (__cplusplus = 202002), compiler: g++ 15.2.0
+Paths are relative to the driver's work directory; every use case starts from an empty data directory.
+
+================================================================================
+UC06  Returning matching text segments
+================================================================================
+Purpose: optionally return the sentences that contain one or more query keywords.
+
+Step 1: Start the service and upload the fixture documents
+----------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc06/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 0 document(s) (0 live) from uc06/data/documents
+              [textsearch] index file uc06/data/index.bin not found; rebuilding from documents
+              [textsearch] rebuilt index: 0 term(s), 0 document(s)
+  operation : TextSearchService::upload(title, text)   [x5 fixture documents]
+  input     : titles = "Julius Caesar", "Rome", "Brutus", "The Senate", "Calpurnia's Dream"
+  returns   : [1, 2, 3, 4, 5]
+
+Step 2: Segments not requested
+------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["senate"], maxResults=none, includeSegments=false}
+  returns   : 3 result(s)
+              #1 "Julius Caesar" score=0.2218
+              #4 "The Senate" score=0.2218
+              #5 "Calpurnia's Dream" score=0.2218
+  check     : [PASS] documents [1, 4, 5] without segments
+
+Step 3: Segments requested for one keyword
+------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["senate"], maxResults=none, includeSegments=true}
+  returns   : 3 result(s)
+              #1 "Julius Caesar" score=0.2218
+                  > The Senate feared Caesar, and Caesar knew it!
+              #4 "The Senate" score=0.2218
+                  > The Senate of Rome met in the Curia.
+              #5 "Calpurnia's Dream" score=0.2218
+                  > She warned him not to go to the Senate on the Ides of March.
+  check     : [PASS] document 4 returns the one sentence that mentions the Senate
+
+Step 4: Segments for two keywords: sentences containing one or more of them
+---------------------------------------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["caesar", "warned"], maxResults=none, includeSegments=true}
+  returns   : 3 result(s)
+              #3 "Brutus" score=0.2218
+                  > Brutus was a friend of Caesar.
+                  > Brutus joined the conspirators who warned that Caesar would rule as king.
+              #4 "The Senate" score=0.2218
+                  > Senators debated laws and warned Caesar about his growing power.
+              #5 "Calpurnia's Dream" score=0.2218
+                  > Calpurnia dreamed that Caesar was in danger.
+                  > She warned him not to go to the Senate on the Ides of March.
+  check     : [PASS] documents [3, 4, 5] match
+  check     : [PASS] document 3: both sentences naming Caesar, not 'In the end, Brutus struck.'
+  check     : [PASS] document 5: one sentence per keyword
+
+Step 5: A blank line ends a sentence
+------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["historians"], maxResults=none, includeSegments=true}
+  returns   : 1 result(s)
+              #1 "Julius Caesar" score=0.6990
+                  > Historians still argue about Caesar.
+  check     : [PASS] the paragraph after the blank line is its own segment
+
+Step 6: Segments combined with a result limit
+---------------------------------------------
+  operation : TextSearchService::search(query)
+  input     : query = SearchQuery{keywords=["rome"], maxResults=1, includeSegments=true}
+  returns   : 1 result(s)
+              #2 "Rome" score=0.8874
+                  > Rome grew from a small town into the capital of an empire.
+                  > Roads led to Rome, and trade made Rome rich.
+                  > Caesar was born in Rome.
+  check     : [PASS] one result (document 2) with its 3 sentences about Rome
+
+UC06 result: 7 check(s), 7 passed, 0 failed
