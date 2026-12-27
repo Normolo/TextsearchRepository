@@ -428,6 +428,34 @@ void uc02UploadAndIndexing(Reporter& r) {
                                        [&] { (void)service->upload("Blank", "   \n\t  "); });
     r.check("rejected uploads stored nothing (5 documents, next id still 6)",
             service->documents().size() == 5 && service->documents().nextId() == 6);
+
+    r.step("An upload that cannot be saved stores nothing");
+    const auto uploadWhileBlocked = [&](const fs::path& blocked) {
+        r.note("a directory at " + blocked.generic_string() + " blocks the write");
+        fs::create_directory(blocked);
+        r.operation("TextSearchService::upload(title, text)");
+        r.input("title", quoted("Antony"));
+        expectThrows<PersistenceError>(r, "PersistenceError",
+                                       [&] { (void)service->upload("Antony", "Antony praised Caesar."); });
+        fs::remove(blocked);
+        r.check("still 5 documents in the store and in the index",
+                service->documents().size() == 5 && index.documentCount() == 5 &&
+                    index.postings("antony") == nullptr);
+    };
+    uploadWhileBlocked("uc02/data/index.bin.tmp");
+    uploadWhileBlocked("uc02/data/documents/6.txt.tmp");
+
+    r.step("Restart after the failed upload, then upload again");
+    const auto restarted = openService(r, dir);
+    r.check("the restarted service has 5 documents",
+            restarted->documents().size() == 5 && restarted->index().documentCount() == 5);
+    r.operation("TextSearchService::upload(title, text)");
+    r.input("title", quoted("Antony"));
+    const DocId retried = restarted->upload("Antony", "Antony praised Caesar.");
+    r.returns(retried);
+    r.check("the retry gets identifier 6 and is stored once",
+            retried == 6 && restarted->documents().size() == 6 &&
+                restarted->index()["antony"] == makePostings({{6, 1}}));
 }
 
 // ============================================================================

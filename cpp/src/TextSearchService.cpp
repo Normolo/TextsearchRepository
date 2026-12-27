@@ -64,7 +64,7 @@ void TextSearchService::loadOrRebuildIndex() {
         return;
     }
 
-    // An index referring to documents we do not have belongs to other data.
+    // An unknown document means other data, or an upload that failed after saving the index.
     for (const DocId id : index_.documents()) {
         if (store_.find(id) == nullptr) {
             log_ << "[textsearch] index refers to unknown document " << id << "; rebuilding\n";
@@ -74,7 +74,7 @@ void TextSearchService::loadOrRebuildIndex() {
     }
 
     // Catch up on live documents persisted after the index was last saved
-    // (e.g. the process stopped between writing a document and the index).
+    // (e.g. a document file was added while the service was stopped).
     std::vector<const Document*> missing;
     for (const auto& [id, document] : store_.documents()) {
         if (!document->isDeleted() && !index_.containsDocument(id)) {
@@ -134,11 +134,11 @@ DocId TextSearchService::upload(std::string title, std::string text) {
     if (text::trim(text).empty()) {
         throw InvalidArgumentError("document text must not be empty");
     }
-    // Analyze before persisting: if preprocessing fails nothing is stored.
-    const Tokens terms = analyzer_->analyze(text);
+    InvertedIndex updated = index_; // copy, persist, then commit: a failed upload stores nothing
+    updated.addDocument(store_.nextId(), analyzer_->analyze(text)); // incremental index update
+    updated.saveToFile(settings_.indexFile);
     const Document& document = store_.add(std::move(title), std::move(text));
-    index_.addDocument(document.id(), terms); // incremental index update
-    saveIndex();
+    index_ = std::move(updated);
     return document.id();
 }
 
