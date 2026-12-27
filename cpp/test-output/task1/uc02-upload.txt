@@ -164,4 +164,33 @@ Step 7: Reject a document whose text is only whitespace
   check     : [PASS] throws InvalidArgumentError
   check     : [PASS] rejected uploads stored nothing (5 documents, next id still 6)
 
-UC02 result: 14 check(s), 14 passed, 0 failed
+Step 8: An upload that cannot be saved stores nothing
+-----------------------------------------------------
+  note      : a directory at uc02/data/index.bin.tmp blocks the write
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Antony"
+  throws    : PersistenceError: cannot write index file 'uc02/data/index.bin.tmp'
+  check     : [PASS] throws PersistenceError
+  check     : [PASS] still 5 documents in the store and in the index
+  note      : a directory at uc02/data/documents/6.txt.tmp blocks the write
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Antony"
+  throws    : PersistenceError: cannot write document file 'uc02/data/documents/6.txt.tmp'
+  check     : [PASS] throws PersistenceError
+  check     : [PASS] still 5 documents in the store and in the index
+
+Step 9: Restart after the failed upload, then upload again
+----------------------------------------------------------
+  operation : TextSearchService::fromConfigFile(configFile, log)
+  input     : configFile = uc02/textsearch.conf
+  input     : settings = data_dir=data, stopwords_file=../stopwords_en.txt, ranking=tfidf
+  log       : [textsearch] loaded 5 document(s) (5 live) from uc02/data/documents
+              [textsearch] index refers to unknown document 6; rebuilding
+              [textsearch] rebuilt index: 54 term(s), 5 document(s)
+  check     : [PASS] the restarted service has 5 documents
+  operation : TextSearchService::upload(title, text)
+  input     : title = "Antony"
+  returns   : 6
+  check     : [PASS] the retry gets identifier 6 and is stored once
+
+UC02 result: 20 check(s), 20 passed, 0 failed
