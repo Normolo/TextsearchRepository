@@ -65,3 +65,22 @@ non-zero if any check fails):
 ```bash
 cpp/scripts/run_task2_tests.sh
 ```
+
+## Java client and mock server (`java/`)
+
+Two independent Maven projects for JDK 21 (`sudo apt install openjdk-21-jdk maven`), each with its own
+`pom.xml`, copy of `textsearch.proto` and generated sources:
+
+- `java/text-search-client/` — Task 3b command-line client.
+- `java/text-search-mock-server/` — Task 3c mock gRPC server with canned answers.
+- `java/test-output/task3/` — command-line sessions against the mock server, one dump per command.
+
+Regenerate the Task 3c dumps (builds both projects; exits non-zero if any check fails, or if a copy of the
+`.proto` differs from the C++ server's):
+
+```bash
+java/scripts/run_task3_tests.sh
+```
+
+The client also works against the C++ server: start `cpp/build/textsearch_server`, then run
+`java/text-search-client/textsearch`.

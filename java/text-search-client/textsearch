@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Runs the client. Build it first: mvn package
+# Uses config/client.properties next to this script unless --config is given.
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Dtextsearch.config="$dir/config/client.properties" \
+    -jar "$dir/target/text-search-client.jar" "$@"

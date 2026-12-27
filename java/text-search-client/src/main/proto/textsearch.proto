@@ -1,0 +1,82 @@
+// gRPC interface of the text-search service (Task 2).
+//
+// Errors are reported through gRPC status codes, never through message
+// fields:
+//   NOT_FOUND         the document does not exist or has been deleted
+//   INVALID_ARGUMENT  empty title/text, no keywords, a query of only stop
+//                     words, or max_results = 0
+//   INTERNAL          the service failed (e.g. disk or stemmer error)
+//
+// The ranking scheme (overlap or tf-idf) is chosen in the server's
+// configuration file, not per request.
+
+syntax = "proto3";
+
+package textsearch.rpc;
+
+option java_multiple_files = true;
+option java_package = "textsearch.rpc";
+option java_outer_classname = "TextSearchProto";
+
+service TextSearch {
+  // Stores a document and indexes it; returns its new identifier.
+  rpc UploadDocument(UploadDocumentRequest) returns (UploadDocumentResponse);
+
+  // Marks a document as deleted; it disappears from searches and retrieval.
+  rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse);
+
+  // Ranked conjunctive (AND) keyword search.
+  rpc Search(SearchRequest) returns (SearchResponse);
+
+  // Returns the full text of a document.
+  rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse);
+}
+
+message UploadDocumentRequest {
+  string title = 1;
+  string text = 2;
+}
+
+message UploadDocumentResponse {
+  uint32 document_id = 1;
+}
+
+message DeleteDocumentRequest {
+  uint32 document_id = 1;
+}
+
+// Empty on purpose; a dedicated type leaves room for fields later.
+message DeleteDocumentResponse {}
+
+message SearchRequest {
+  // Every keyword must occur in a matching document. A keyword may also
+  // hold several words separated by spaces.
+  repeated string keywords = 1;
+
+  // Maximum number of results; leave unset for no limit. Must be positive.
+  optional uint32 max_results = 2;
+
+  // Also return the sentences that contain one or more query keywords.
+  bool include_segments = 3;
+}
+
+message SearchHit {
+  uint32 document_id = 1;
+  string title = 2;
+  double score = 3;
+  repeated string segments = 4; // only filled when include_segments is set
+}
+
+message SearchResponse {
+  repeated SearchHit hits = 1; // best match first
+}
+
+message GetDocumentRequest {
+  uint32 document_id = 1;
+}
+
+message GetDocumentResponse {
+  uint32 document_id = 1;
+  string title = 2;
+  string text = 3;
+}
